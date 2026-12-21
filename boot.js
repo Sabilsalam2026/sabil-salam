@@ -83,7 +83,7 @@
     });
   };
   DocRef.prototype.onSnapshot = function (cb, err) {
-    return this.ref.onSnapshot({ includeMetadataChanges: false }, function (s) { cb(wrapDoc(s)); }, function (e) { if (err) err(mapErr(e)); });
+    return this.ref.onSnapshot({ includeMetadataChanges: true }, function (s) { cb(wrapDoc(s)); }, function (e) { if (err) err(mapErr(e)); });
   };
   DocRef.prototype.collection = function (p) { return new ColRef(this.ref.collection(p)); };
   function ColRef(q) { this.q = q; }
@@ -93,7 +93,12 @@
   ColRef.prototype.where = function (a, b, c) { return new ColRef(this.q.where(a, b, c)); };
   ColRef.prototype.get = function () { return this.q.get().then(wrapQuery).catch(function (e) { throw mapErr(e); }); };
   ColRef.prototype.onSnapshot = function (cb, err) {
-    return this.q.onSnapshot(function (s) { cb(wrapQuery(s)); }, function (e) { if (err) err(mapErr(e)); });
+    var last = null;
+    return this.q.onSnapshot({ includeMetadataChanges: true }, function (s) {
+      var k = s.metadata.fromCache + "|" + s.metadata.hasPendingWrites;
+      if (s.docChanges().length === 0 && k === last) return;
+      last = k; cb(wrapQuery(s));
+    }, function (e) { if (err) err(mapErr(e)); });
   };
   var DB = {
     collection: function (p) { return new ColRef(fs.collection(p)); },
