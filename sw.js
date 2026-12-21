@@ -1,9 +1,9 @@
-/* Gestion Sabil Salam - fonctionnement sans connexion (v3) */
-const V="sabil-3";
-const CORE=["./","app.js?v=1","boot.js?v=1","firebase.js?v=1","ieep.js"];
+/* Gestion Sabil Salam - fonctionnement sans connexion (v4) */
+const V="sabil-4";
+const CORE=["./","app.js?v=1","boot.js?v=1","firebase.js?v=1","ieep.js","bascule.js?v=1"];
 const MAN="{\"name\": \"Gestion Sabil Salam\", \"short_name\": \"Sabil Salam\", \"start_url\": \"./\", \"scope\": \"./\", \"display\": \"standalone\", \"background_color\": \"#F3F6F2\", \"theme_color\": \"#0A5232\", \"lang\": \"fr\", \"icons\": [{\"src\": \"icon-192.png\", \"sizes\": \"192x192\", \"type\": \"image/png\", \"purpose\": \"any\"}, {\"src\": \"icon-512.png\", \"sizes\": \"512x512\", \"type\": \"image/png\", \"purpose\": \"any\"}]}";
 async function png(n){const c=new OffscreenCanvas(n,n),x=c.getContext("2d");x.fillStyle="#0A5232";x.fillRect(0,0,n,n);x.fillStyle="#F2B705";x.beginPath();x.arc(n/2,n*0.36,n*0.16,Math.PI,0);x.fill();x.fillRect(n*0.34,n*0.36,n*0.32,n*0.12);x.fillStyle="#fff";x.textAlign="center";x.font="bold "+Math.round(n*0.15)+"px sans-serif";x.fillText("SABIL",n/2,n*0.68);x.fillText("SALAM",n/2,n*0.84);const b=await c.convertToBlob({type:"image/png"});return new Response(b,{headers:{"Content-Type":"image/png"}})}
-self.addEventListener("install",e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
+self.addEventListener("install",e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE.map(u=>new Request(u,{cache:"reload"})))).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V&&k!=="sabil-ext").map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 const EXT=/^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com)\//;
 function fresh(r,key){return fetch(r).then(res=>{if(res.ok){const cp=res.clone();caches.open(V).then(c=>c.put(key||r,cp))}return res})}
