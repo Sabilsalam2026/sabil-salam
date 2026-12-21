@@ -230,7 +230,12 @@
     box.hidden = true;
     var s = document.createElement("script");
     s.src = "app.js?v=" + (window.SABIL_V || "1");
-    s.onload = addMenu;
+    s.onload = function () {
+      var m = document.createElement("script");
+      m.src = "bascule.js?v=" + (window.SABIL_V || "1");
+      m.onload = addMenu; m.onerror = addMenu;
+      document.body.appendChild(m);
+    };
     document.body.appendChild(s);
   }
 
