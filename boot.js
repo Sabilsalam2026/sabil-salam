@@ -83,7 +83,7 @@
     });
   };
   DocRef.prototype.onSnapshot = function (cb, err) {
-    return this.ref.onSnapshot({ includeMetadataChanges: true }, function (s) { cb(wrapDoc(s)); }, function (e) { if (err) err(mapErr(e)); });
+    return this.ref.onSnapshot({ includeMetadataChanges: true }, function (s) { cb(wrapDoc(s)); }, function (e) { if (err) { var me = mapErr(e); if (me.code === "permission_denied") me.code = "revoked"; err(me); } });
   };
   DocRef.prototype.collection = function (p) { return new ColRef(this.ref.collection(p)); };
   function ColRef(q) { this.q = q; }
@@ -98,7 +98,7 @@
       var k = s.metadata.fromCache + "|" + s.metadata.hasPendingWrites;
       if (s.docChanges().length === 0 && k === last) return;
       last = k; cb(wrapQuery(s));
-    }, function (e) { if (err) err(mapErr(e)); });
+    }, function (e) { if (err) { var me = mapErr(e); if (me.code === "permission_denied") me.code = "revoked"; err(me); } });
   };
   var DB = {
     collection: function (p) { return new ColRef(fs.collection(p)); },
@@ -231,7 +231,7 @@
     var s = document.createElement("script");
     s.src = "app.js?v=" + (window.SABIL_V || "1");
     s.onload = function () {
-      var m = document.createElement("script");
+      try { ["presences", "rappels", "actes", "hifz", "edt", "cahier", "jclasse", "progression", "cepe", "messages"].forEach(function (c) { if (BK_COLS.indexOf(c) < 0) BK_COLS.push(c); }); } catch (x) {} var m = document.createElement("script");
       m.src = "bascule.js?v=" + (window.SABIL_V || "1");
       m.onload = addMenu; m.onerror = addMenu;
       document.body.appendChild(m);
