@@ -1,0 +1,36 @@
+name: paiements
+on:
+  push:
+    paths: ['.github/workflows/paiements.yml']
+permissions:
+  contents: write
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: python
+        run: |
+          import hashlib,textwrap,urllib.request
+          u='https://raw.githubusercontent.com/darsalam903/dar-salam/e35ffd2edc37742f27b47354ed369ddd5384534e/.github/workflows/paiements.yml'
+          y=urllib.request.urlopen(u).read().decode('utf-8')
+          c=y[y.index('          import sys,re'):y.index('          assert not bad,bad')]
+          c=textwrap.dedent(c)
+          a='const scoAn=c=>(c?.echeances||[]).reduce((a,t)=>a+num(t.montant),0)||num(c?.fraisScolarite);'
+          b='const scoAn=c=>num(c?.fraisScolarite)||(c?.echeances||[]).reduce((a,t)=>a+num(t.montant),0);'
+          assert c.count(a)==1
+          exec(c.replace(a,b),globals())
+          assert not bad,bad
+          h=hashlib.sha256(t.encode('utf-8')).hexdigest()
+          assert h=='c223049b6c16c5edd05cf698c1c941c8c5b936672a037847f25656af734a0cb2',h
+          open('app.js','w',encoding='utf-8',newline='').write(t)
+          w=open('sw.js',encoding='utf-8',newline='').read()
+          assert w.count('const V="sabil-6"')==1
+          open('sw.js','w',encoding='utf-8',newline='').write(w.replace('const V="sabil-6"','const V="sabil-7"'))
+      - run: |
+          node --check app.js
+          node --check sw.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Paiements : montant, date et reste, sans echeances"
+          git push
