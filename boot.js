@@ -376,6 +376,23 @@
 
   /* ---------- application installable : mise en cache pour le hors-ligne ---------- */
   if ("serviceWorker" in navigator) {
-    window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+    var sw = navigator.serviceWorker, had = !!sw.controller, t0 = Date.now();
+    var dispo = function () {
+      if (!had || document.getElementById("majBar")) return;
+      var m = document.getElementById("modal");
+      if (Date.now() - t0 < 20000 && (!m || m.hidden)) { location.reload(); return; }
+      var b = document.createElement("button");
+      b.id = "majBar";
+      b.textContent = "Nouvelle version prête : touchez ici pour l'ouvrir";
+      b.style.cssText = "position:fixed;left:12px;right:12px;top:12px;z-index:99999;padding:14px;border:0;border-radius:10px;background:#E0A21E;color:#1b2a22;font:700 16px sans-serif";
+      b.onclick = function () { location.reload(); };
+      document.body.appendChild(b);
+    };
+    sw.addEventListener("controllerchange", dispo);
+    window.addEventListener("load", function () {
+      sw.register("sw.js", { updateViaCache: "none" }).then(function (g) {
+        document.addEventListener("visibilitychange", function () { if (!document.hidden) g.update().catch(function () {}); });
+      }).catch(function () {});
+    });
   }
 })();
