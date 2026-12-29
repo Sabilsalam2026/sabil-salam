@@ -1,0 +1,29 @@
+name: juillet
+on:
+  push:
+    paths: ['.github/workflows/juillet.yml']
+permissions:
+  contents: write
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: python
+        run: |
+          rd=lambda f:open(f,encoding='utf-8',newline='').read()
+          wr=lambda f,t:open(f,'w',encoding='utf-8',newline='').write(t)
+          def r(t,a,b):
+              assert t.count(a)==1,a
+              return t.replace(a,b)
+          t=r(rd('app.js'),'slice(5)+"-06-01"','slice(5)+"-07-01"')
+          wr('app.js',r(t,"ouvre le 1er juin ","ouvre le 1er juillet "))
+          s=rd('sw.js')
+          wr('sw.js',r(s,'const V="sabil-9"','const V="sabil-10"') if 'sabil-9' in s else r(s,'const V="dar-6"','const V="dar-7"'))
+      - run: |
+          node --check app.js
+          node --check sw.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Reinscriptions a partir du 1er juillet"
+          git push
