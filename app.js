@@ -3080,7 +3080,7 @@ U.ri={cl:"",f:"todo",q:"",sel:{},fr:{},ar:{},busy:false};
 const RI_NONE="—",RI_ASK="?";
 const riAr0=typeof arListRec==="function";/* Dar Salam : élèves inscrits en arabe seulement */
 const nextYear=y=>String(y).split("-").map(n=>+n+1).join("-");
-const riOpen=y=>today()>=String(y).slice(5)+"-06-01";
+const riOpen=y=>today()>=String(y).slice(5)+"-07-01";
 /* tarifs gardés par année : changer les frais de la nouvelle année ne modifie pas les dettes de l'ancienne */
 const riTarifs=()=>Object.fromEntries(S.classes.map(c=>[c.id,{fraisInscription:num(c.fraisInscription),fraisScolarite:num(c.fraisScolarite),echeances:c.echeances||[]}]));
 const _feeCls=feeCls;feeCls=function(e){const k=_feeCls(e);if(k&&e?.annee&&e.annee!==annee()){const t=cfg().tarifs?.[e.annee]?.[k.id];if(t)return Object.assign({},k,t)}return k};
@@ -3132,7 +3132,7 @@ function riRow(e){const d=detteTot(e);const out=(e.statut||"Inscrit")!=="Inscrit
  <div class="ri-c"><label>Nouvelle classe (français)${riSel(e,"fr")}</label><label>Nouvelle classe (arabe)${riSel(e,"ar")}</label></div>
  <div class="bar" style="margin:0"><button class="btn sm pri" data-act="riOne" data-id="${e.id}">Réinscrire</button><button class="btn sm" data-act="riEdit" data-id="${e.id}">Voir et modifier ses informations</button>${d>0?`<button class="btn sm gold" data-act="riOldPay" data-id="${e.id}">Encaisser la dette</button>`:""}</div></div>`}
 function riClose(){const y=annee(),ny=nextYear(y),op=riOpen(y);const K=moyKeys().filter(([k])=>keyEleves(k).length);const ok=K.filter(([k])=>decDoc(k)).length;const du=eleves({all:true}).reduce((s,e)=>s+detteTot(e),0);const st=(n,t,x)=>`<div class="card"><h3>${n}. ${t}</h3>${x}</div>`;
- return `<div class="banner">Année en cours : ${esc(y)}. ${op?`Vous pouvez préparer ${esc(ny)}.`:`La réinscription pour ${esc(ny)} s'ouvre le 1er juin ${esc(y.slice(5))}. Rien ne change avant.`}</div><div class="grid">
+ return `<div class="banner">Année en cours : ${esc(y)}. ${op?`Vous pouvez préparer ${esc(ny)}.`:`La réinscription pour ${esc(ny)} s'ouvre le 1er juillet ${esc(y.slice(5))}. Rien ne change avant.`}</div><div class="grid">
  ${st(1,"Décisions de fin d'année",`<p class="sub">${ok} classe(s) validée(s) sur ${K.length}, français et arabe.</p><div class="chips" style="margin:8px 0">${K.map(([k,l])=>`<span class="pill ${decDoc(k)?"ok":"mute"}">${esc(l)}</span>`).join("")}</div><div class="bar" style="margin:0"><a class="btn" href="#moyennes">Voir les décisions</a>${op&&ok<K.length?`<button class="btn pri" data-act="riValid">Valider les décisions proposées</button>`:""}</div>`)}
  ${st(2,"Dettes de l'année",`<p class="sub">Reste à payer aujourd'hui : <b>${money(du)}</b>. Chaque dette suivra l'élève en ${esc(ny)}, à part, à côté de son nom.</p>`)}
  ${st(3,"Commencer "+esc(ny),`<p class="sub">Les listes de ${esc(ny)} seront vides. Les anciens élèves apparaîtront ici avec leur ancienne classe, prêts à être réinscrits. Rien n'est effacé.</p>${ME.owner?`<button class="btn pri" data-act="riStart"${op?"":" disabled"}>Commencer l'année ${esc(ny)}</button>`:`<p class="sub">Seul le directeur peut commencer la nouvelle année.</p>`}`)}</div>`}
