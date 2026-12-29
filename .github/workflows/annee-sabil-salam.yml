@@ -1,0 +1,152 @@
+name: annee
+on:
+  push:
+    paths: ['.github/workflows/annee-sabil-salam.yml']
+permissions:
+  contents: write
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: python
+        run: |
+          import hashlib
+          rd=lambda f:open(f,encoding='utf-8',newline='').read()
+          wr=lambda f,t:open(f,'w',encoding='utf-8',newline='').write(t)
+          sha=lambda f:hashlib.sha256(open(f,'rb').read()).hexdigest()
+          t=rd('app.js')
+          MOD=r'''/* ---------- nouvelle année : réinscription des anciens, décisions français + arabe, dettes des années passées ---------- */
+          const DT="Dette année passée";MOTIFS.splice(2,0,DT);
+          if(!ROLE_TABS.secretaire.includes("reinscription"))ROLE_TABS.secretaire.push("reinscription");
+          U.ri={cl:"",f:"todo",q:"",sel:{},fr:{},ar:{},busy:false};
+          const RI_NONE="—",RI_ASK="?";
+          const riAr0=typeof arListRec==="function";/* Dar Salam : élèves inscrits en arabe seulement */
+          const nextYear=y=>String(y).split("-").map(n=>+n+1).join("-");
+          const riOpen=y=>today()>=String(y).slice(5)+"-06-01";
+          /* tarifs gardés par année : changer les frais de la nouvelle année ne modifie pas les dettes de l'ancienne */
+          const riTarifs=()=>Object.fromEntries(S.classes.map(c=>[c.id,{fraisInscription:num(c.fraisInscription),fraisScolarite:num(c.fraisScolarite),echeances:c.echeances||[]}]));
+          const _feeCls=feeCls;feeCls=function(e){const k=_feeCls(e);if(k&&e?.annee&&e.annee!==annee()){const t=cfg().tarifs?.[e.annee]?.[k.id];if(t)return Object.assign({},k,t)}return k};
+          async function riRestoreFees(y){const t=cfg().tarifs?.[y];if(!t)return;for(const c of [...S.classes]){const x=t[c.id];if(!x)continue;if(num(c.fraisInscription)===num(x.fraisInscription)&&num(c.fraisScolarite)===num(x.fraisScolarite)&&JSON.stringify(c.echeances||[])===JSON.stringify(x.echeances||[]))continue;const {id,...r}=c;await put("classes",id,Object.assign(r,x))}}
+          /* dettes : calculées en direct, jamais mélangées à la scolarité de l'année */
+          const ancOf=e=>e&&e.ancId?elv(e.ancId):null;
+          const dtPaid=(e,p)=>S.paiements.filter(x=>!x.annule&&x.eleveId===e.id&&x.motif===DT&&(!p||x.id===p.id||isoD(x.date)<isoD(p.date)||(isoD(x.date)===isoD(p.date)&&num(x.recu)<=num(p.recu)))).reduce((s,x)=>s+num(x.montant),0);
+          function dtBrut(e,n){if(!e||!e.ancId||(n||0)>8)return 0;const o=ancOf(e);if(!o)return num(e.detteAnc);return fin(o).reste+Math.max(0,dtBrut(o,(n||0)+1)-dtPaid(o))}
+          const dette=e=>Math.max(0,dtBrut(e)-dtPaid(e));
+          const detteTot=o=>fin(o).reste+dette(o);
+          const dtReste=(p,e)=>Math.max(0,dtBrut(e)-dtPaid(e,p));
+          const dtYear=e=>e?.ancAnnee||ancOf(e)?.annee||"";
+          const dtPill=e=>{if(!isAdm())return"";const d=dette(e);return d>0?` <span class="pill bad" title="Dette de l'année ${esc(dtYear(e))}">Dette ${esc(dtYear(e))} : ${money(d)}</span>`:""};
+          const _payDef=payDefault;payDefault=function(e,m){return m===DT?(e?dette(e):0):_payDef(e,m)};
+          const _pbx=payBoxHtml;payBoxHtml=function(){const x=elv($("#p-el")?.value);if(!x)return _pbx();const d0=dette(x);
+           if($("#p-mo")?.value!==DT)return _pbx()+(d0>0?`<div class="pbx-n"><b style="color:var(--bad)">Il reste aussi une dette de ${esc(dtYear(x))} : ${money(d0)}.</b> Pour l'encaisser, choisissez le motif « ${DT} ».</div>`:"");
+           const id=$("#modal form[data-form=pay]")?.dataset.id;const o=id?S.paiements.find(p=>p.id===id):null;const d=d0+(o&&!o.annule&&o.motif===DT&&o.eleveId===x.id?num(o.montant):0);const mt=Math.max(0,Math.round(num($("#p-mt")?.value)));const ap=Math.max(0,d-mt);
+           return `<div class="pbx"><div class="${d?"ko":""}"><small>Dette ${esc(dtYear(x))}</small><b>${money(d)}</b></div><div><small>Ce paiement</small><b>${money(mt)}</b></div><div class="ap"><small>Dette après ce paiement</small><b>${ap?money(ap):"SOLDÉE"}</b></div></div><div class="pbx-n">${mt>d?`<b style="color:var(--bad)">Attention : le montant dépasse la dette de ${money(mt-d)}.</b> `:""}La dette est tenue à part : elle ne compte pas dans la scolarité de ${esc(annee())}.</div>`};
+          const _recuHtml=recuHtml;recuHtml=function(p,a,b){const h=_recuHtml(p,a,b);if(p.motif!==DT)return h;const e=elv(p.eleveId);if(!e)return h;const r=dtReste(p,e);
+           return h.replace(/<div class="rc-s">[\s\S]*?(?=\s*<div class="rc-f">)/,"").replace('<div class="rc-f">',()=>`<div class="rc-s"><div><small>Dette de l'année</small><b>${esc(dtYear(e))}</b></div><div class="ok"><small>Dette payée à ce jour</small><b>${money(dtPaid(e,p))}</b></div><div class="${r?"ko":"ok"}"><small>Reste de la dette</small><b>${r?money(r):"SOLDÉE"}</b></div><div><small>Date du paiement</small><b>${frDate(p.date)}</b></div></div><div class="rc-f">`)};
+          const _recuMsg=recuMsg;recuMsg=function(p){if(p.motif!==DT)return _recuMsg(p);const e=elv(p.eleveId)||{};const c=cfg();const r=dtReste(p,e);return `Assalamou alaykoum ${e.parentNom||"cher parent"},\nL'${c.nom} confirme avoir reçu votre paiement.\nReçu n° ${recuNo(p)} du ${frDate(p.date)}\nÉlève : ${fullName(e)} (${clsName(e.classeId)||arLbl(e.classeArabe)})\nMotif : dette de l'année ${dtYear(e)}\nMontant : ${money(p.montant)} (${p.mode})\nReste de la dette : ${r?money(r):"soldée"}\nMerci.`};
+          /* décisions */
+          function riDec(e,lg){if(lg==="fr"?!e.classeId:!String(e.classeArabe||"").trim())return null;const d=S.decisions.find(x=>x.annee===e.annee&&(lg==="fr"?x.key==="fr:"+e.classeId:String(x.key||"").startsWith("ar:")&&normC(arCanon(x.key.slice(3)))===normC(arCanon(e.classeArabe))));return d?.items?.[e.id]?.d||""}
+          function riNextFr(id){const c=cls(id);const r=clsRank(c);if(r>=0){const k=[...S.classes].sort(byOrd).find(x=>clsRank(x)===r+1);if(k)return k.id;if(r===FEE_ORD.length-1)return""}return nextClass(id)?.id||""}
+          function riNextAr(a){const i=AR_ALL.findIndex(x=>normC(x[1])===normC(arCanon(a)));return i>=0&&AR_ALL[i+1]?AR_ALL[i+1][1]:""}
+          /* proposition pour une langue : classe, « ? » à décider, « — » plus de classe */
+          function riProp(e,lg){const d=riDec(e,lg);if(d===null)return RI_NONE;const cur=lg==="fr"?e.classeId:arCanon(e.classeArabe);if(/^Admis/.test(d))return(lg==="fr"?riNextFr(cur):riNextAr(cur))||RI_NONE;if(d==="Redouble")return cur;if(!d)return RI_ASK;return RI_NONE}
+          const riOut=e=>(e.statut||"Inscrit")!=="Inscrit"||["fr","ar"].some(l=>/^(Exclu|Abandon)/.test(riDec(e,l)||""))||(["fr","ar"].every(l=>riProp(e,l)===RI_NONE));
+          const riV=(e,lg)=>U.ri[lg][e.id]??riProp(e,lg);
+          const riReady=e=>!riOut(e)&&riProp(e,"fr")!==RI_ASK&&riProp(e,"ar")!==RI_ASK;
+          const riOkV=e=>{const f=riV(e,"fr"),a=riV(e,"ar");return f!==RI_ASK&&a!==RI_ASK&&!(f===RI_NONE&&a===RI_NONE)&&(riAr0||f!==RI_NONE)};
+          const riChk=e=>U.ri.sel[e.id]??riReady(e);
+          const riYear=()=>[...new Set(S.eleves.map(e=>e.annee).filter(y=>y&&y<annee()))].sort().pop()||"";
+          const riId=(oid)=>"r"+annee().replace(/\D/g,"").slice(2)+"_"+oid;
+          function riDone(){const m=new Set(),ids=new Set();S.eleves.forEach(e=>{if(e.annee!==annee())return;if(e.ancId)ids.add(e.ancId);if(e.matricule)m.add(e.matricule)});return e=>ids.has(e.id)||(!!e.matricule&&m.has(e.matricule))}
+          function riLeft(){const y=riYear();if(!y)return[];const dn=riDone();return S.eleves.filter(e=>e.annee===y&&!dn(e)).sort(byName)}
+          const riClsTxt=e=>[clsName(e.classeId)&&e.classeId?clsName(e.classeId):"",e.classeArabe?arLbl(e.classeArabe):""].filter(Boolean).join(" / ")||"—";
+          /* fiche de la nouvelle année : toutes les anciennes informations, modifiables ensuite */
+          function riBase(oid,fr,ar){const o=elv(oid);if(!o)return{};const {id,ancId,ancAnnee,ancClasse,ancDecision,detteAnc,...r}=o;const f=fr??riProp(o,"fr"),a=ar??riProp(o,"ar");const ok=v=>v===RI_ASK||v===RI_NONE?"":v;
+           return Object.assign(r,{annee:annee(),classeId:ok(f),classeArabe:ok(a),nouveau:"Ancien",statut:"Inscrit",dateInscription:today(),ancId:oid,ancAnnee:o.annee,ancClasse:riClsTxt(o),ancDecision:[riDec(o,"fr")&&"Français : "+riDec(o,"fr"),riDec(o,"ar")&&"Arabe : "+riDec(o,"ar")].filter(Boolean).join(" · "),detteAnc:detteTot(o)})}
+          async function riPhoto(oid,nid){try{await ensurePhotos();if(S.photos?.[oid]&&!S.photos[nid])await storePhoto(nid,S.photos[oid],true)}catch(e){}}
+          async function riEnroll(list,el){if(U.ri.busy)return;const bad=list.filter(e=>!riOkV(e));if(bad.length){toast(`Choisissez d'abord la classe de ${fullName(bad[0])}${bad.length>1?` (et ${bad.length-1} autre(s))`:""}.`,"bad");return}
+           U.ri.busy=true;el.disabled=true;let n=0;try{await ensurePhotos();for(let k=0;k<list.length;k+=6){const G=list.slice(k,k+6);el.textContent=`${k+G.length} / ${list.length}…`;await Promise.all(G.map(async e=>{const nid=riId(e.id);await put("eleves",nid,riBase(e.id,riV(e,"fr"),riV(e,"ar")));await riPhoto(e.id,nid)}));n=k+G.length}n++;toast(`${list.length} élève(s) réinscrit(s) en ${annee()}`)}catch(x){toast(`Arrêt après ${n-1} élève(s). Réessayez pour les autres.`,"bad")}finally{U.ri.busy=false;U.ri.sel={};render(true)}}
+          const riSel=(e,lg)=>{const v=riV(e,lg);const L=lg==="fr"?classes().map(c=>[c.id,c.nom]):AR_ALL.map(x=>[x[1],arLbl(x[1])]);return `<select data-ri="${lg}" data-id="${e.id}" aria-label="Nouvelle classe ${lg==="fr"?"(français)":"(arabe)"}" style="${v===RI_ASK?"border-color:var(--bad)":""}">${v===RI_ASK?`<option value="?" selected>À décider…</option>`:""}<option value="—"${v===RI_NONE?" selected":""}>${lg==="fr"?"Pas de classe française":"Pas de classe d'arabe"}</option>${L.map(([k,l])=>`<option value="${esc(k)}"${k===v?" selected":""}>${esc(l)}</option>`).join("")}</select>`};
+          const riDecPill=(e,lg)=>{const d=riDec(e,lg);if(d===null)return"";return `<span class="pill ${/^Admis|^Fin/.test(d)?"ok":d==="Redouble"?"warn":d?"bad":"mute"}">${lg==="fr"?"Français":"Arabe"} : ${esc(d||"pas de décision")}</span>`};
+          function riRow(e){const d=detteTot(e);const out=(e.statut||"Inscrit")!=="Inscrit"?`<span class="pill mute">${esc(e.statut)}</span>`:"";
+           return `<div class="ri-r"><label class="ri-n"><input type="checkbox" data-rick="${e.id}"${riChk(e)?" checked":""} aria-label="Réinscrire ${esc(fullName(e))}"><span><b>${esc(fullName(e))}</b><small>Était en ${esc(riClsTxt(e))} (${esc(e.annee)})</small></span></label>
+           <div class="chips">${out}${riDecPill(e,"fr")}${riDecPill(e,"ar")}${isSocial(e)?`<span class="pill gold">Social</span>`:""}${d>0?`<span class="pill bad">Dette : ${money(d)}</span>`:""}</div>
+           <div class="ri-c"><label>Nouvelle classe (français)${riSel(e,"fr")}</label><label>Nouvelle classe (arabe)${riSel(e,"ar")}</label></div>
+           <div class="bar" style="margin:0"><button class="btn sm pri" data-act="riOne" data-id="${e.id}">Réinscrire</button><button class="btn sm" data-act="riEdit" data-id="${e.id}">Voir et modifier ses informations</button>${d>0?`<button class="btn sm gold" data-act="riOldPay" data-id="${e.id}">Encaisser la dette</button>`:""}</div></div>`}
+          function riClose(){const y=annee(),ny=nextYear(y),op=riOpen(y);const K=moyKeys().filter(([k])=>keyEleves(k).length);const ok=K.filter(([k])=>decDoc(k)).length;const du=eleves({all:true}).reduce((s,e)=>s+detteTot(e),0);const st=(n,t,x)=>`<div class="card"><h3>${n}. ${t}</h3>${x}</div>`;
+           return `<div class="banner">Année en cours : ${esc(y)}. ${op?`Vous pouvez préparer ${esc(ny)}.`:`La réinscription pour ${esc(ny)} s'ouvre le 1er juin ${esc(y.slice(5))}. Rien ne change avant.`}</div><div class="grid">
+           ${st(1,"Décisions de fin d'année",`<p class="sub">${ok} classe(s) validée(s) sur ${K.length}, français et arabe.</p><div class="chips" style="margin:8px 0">${K.map(([k,l])=>`<span class="pill ${decDoc(k)?"ok":"mute"}">${esc(l)}</span>`).join("")}</div><div class="bar" style="margin:0"><a class="btn" href="#moyennes">Voir les décisions</a>${op&&ok<K.length?`<button class="btn pri" data-act="riValid">Valider les décisions proposées</button>`:""}</div>`)}
+           ${st(2,"Dettes de l'année",`<p class="sub">Reste à payer aujourd'hui : <b>${money(du)}</b>. Chaque dette suivra l'élève en ${esc(ny)}, à part, à côté de son nom.</p>`)}
+           ${st(3,"Commencer "+esc(ny),`<p class="sub">Les listes de ${esc(ny)} seront vides. Les anciens élèves apparaîtront ici avec leur ancienne classe, prêts à être réinscrits. Rien n'est effacé.</p>${ME.owner?`<button class="btn pri" data-act="riStart"${op?"":" disabled"}>Commencer l'année ${esc(ny)}</button>`:`<p class="sub">Seul le directeur peut commencer la nouvelle année.</p>`}`)}</div>`}
+          VIEWS.reinscription={sig:()=>riYear()+"|"+U.ri.f,
+          shell(){const y=riYear();return `<div class="head"><div><h2>Réinscription</h2><p class="sub">${y?`Anciens élèves de ${esc(y)} à inscrire en ${esc(annee())}`:"Passage à la nouvelle année scolaire"} · <span dir="rtl">إعادة تسجيل التلاميذ القدماء</span></p></div>${y?`<button class="btn" data-act="newEleve">Inscrire un nouvel élève</button>`:""}</div>
+           ${y?`<div class="bar"><input type="search" data-u="ri.q" value="${esc(U.ri.q)}" placeholder="Nom de l'ancien élève…"><select data-u="ri.cl" aria-label="Ancienne classe">${moyKeysAll().map(([k,l])=>`<option value="${esc(k)}"${k===U.ri.cl?" selected":""}>${esc(l)}</option>`).join("")}</select><select data-u="ri.f" aria-label="Afficher">${[["todo","À réinscrire"],["ask","Sans décision"],["out","Partis ou fin de cycle"],["all","Tous les restants"]].map(([k,l])=>`<option value="${k}"${k===U.ri.f?" selected":""}>${l}</option>`).join("")}</select></div>`:""}<div id="res"></div>`},
+          list(){const q=norm(U.ri.q);return riLeft().filter(e=>(U.ri.f==="all"||(U.ri.f==="out"?riOut(e):!riOut(e)&&(U.ri.f!=="ask"||!riReady(e))))&&(!U.ri.cl||(U.ri.cl.startsWith("ar:")?normC(e.classeArabe)===normC(U.ri.cl.slice(3)):"fr:"+e.classeId===U.ri.cl))&&(!q||norm([e.nom,e.prenoms,e.nomArabe,e.matricule,e.parentNom,e.parentTel].join(" ")).includes(q)))},
+          body(){if(!S.classes.length)return noClass();if(!riYear())return riClose();const L=this.list(),left=riLeft();const ck=L.filter(riChk);const cur=eleves({all:true});const re=cur.filter(e=>e.ancId);const D=cur.filter(e=>dette(e)>0);const dn=left.reduce((s,e)=>s+detteTot(e),0),dc=D.reduce((s,e)=>s+dette(e),0);
+           return `<div class="tiles"><div class="tile"><div class="k">Déjà réinscrits</div><div class="v">${re.length}</div></div><div class="tile"><div class="k">Anciens restants</div><div class="v">${left.length}</div><div class="s">${left.filter(e=>!riOut(e)&&!riReady(e)).length} sans décision</div></div><div class="tile"><div class="k">Dettes des années passées</div><div class="v" style="font-size:1.35rem;color:var(--bad)">${money(dn+dc)}</div><div class="s">réinscrits ${money(dc)} · non réinscrits ${money(dn)}</div></div></div>
+           ${L.length?`<div class="bar"><button class="btn pri" data-act="riAll"${ck.length?"":" disabled"}>Réinscrire les ${ck.length} cochés</button><button class="btn" data-act="riTick" data-v="1">Tout cocher</button><button class="btn" data-act="riTick" data-v="0">Tout décocher</button></div><div class="card ri" style="padding:0">${L.map(riRow).join("")}</div>`:`<div class="card empty"><b>${left.length?"Aucun ancien élève dans ce choix":"Tous les anciens élèves sont réinscrits"}</b>${left.length?"Changez la classe, l'affichage ou le nom recherché.":""}</div>`}
+           ${D.length?`<div class="card sec" style="padding:0"><h3 style="padding:14px 16px 0">Élèves réinscrits avec une dette</h3><div class="tw" style="border:0"><table><thead><tr><th>Élève</th><th>Classe</th><th>Année</th><th class="n">Dette</th><th></th></tr></thead><tbody>${D.map(e=>`<tr><td class="click" data-act="fiche" data-id="${e.id}"><b>${esc(fullName(e))}</b></td><td>${esc(riClsTxt(e))}</td><td>${esc(dtYear(e))}</td><td class="n"><b>${money(dette(e))}</b></td><td><button class="btn sm gold" data-act="newDt" data-id="${e.id}">Encaisser</button></td></tr>`).join("")}</tbody></table></div></div>`:""}`}};
+          function moyKeysAll(){const y=riYear();const ar=[...new Set(S.eleves.filter(e=>e.annee===y&&e.classeArabe).map(e=>arCanon(e.classeArabe)))].sort(arSort);return[["","Toutes les anciennes classes"],...classes().map(c=>["fr:"+c.id,c.nom]),...ar.map(a=>["ar:"+a,arLbl(a)])]}
+          /* fiche de l'élève : son parcours et sa dette */
+          function dtFiche(e){const o=ancOf(e);if(!e.ancId&&!o)return"";const d=isAdm()?dette(e):0;return `<div class="kv sec"><div><small>Ancienne classe (${esc(dtYear(e))})</small><span>${esc(e.ancClasse||(o?riClsTxt(o):"—"))}</span></div>${e.ancDecision?`<div><small>Décision</small><span>${esc(e.ancDecision)}</span></div>`:""}${isAdm()?`<div><small>Dette ${esc(dtYear(e))}</small><b style="color:${d?"var(--bad)":"var(--ok)"}">${d?money(d):"Aucune"}</b>${d?` <button class="btn sm gold" data-act="newDt" data-id="${e.id}">Encaisser la dette</button>`:""}</div>`:""}</div>`}
+          /* formulaire d'inscription repris de l'ancienne fiche */
+          function riForm(oid){const o=elv(oid);if(!o)return;const b=riBase(oid,U.ri.fr[oid],U.ri.ar[oid]);eleveForm(b);const f=$("#modal form[data-form=eleve]");if(!f)return;f.dataset.anc=oid;const ca=$("#f-ca");if(ca&&!b.classeArabe)ca.value="";const cl=$("#f-cl");if(cl&&!b.classeId)cl.selectedIndex=riAr0?0:-1;
+           ensurePhotos().then(()=>{const p=$("#f-phprev");if(p&&!PE.pending&&S.photos?.[oid]&&f.isConnected)p.innerHTML=photoTag(oid)});
+           const d=isAdm()?detteTot(o):0;f.insertAdjacentHTML("beforebegin",`<div class="banner" style="margin-top:8px">Ancien élève : était en ${esc(riClsTxt(o))} (${esc(o.annee)}).${b.ancDecision?" "+esc(b.ancDecision)+".":" Pas encore de décision : choisissez ses classes."}${d>0?` <b style="color:var(--bad)">Dette de ${esc(o.annee)} : ${money(d)}, gardée à part.</b>`:""}</div>`)}
+          document.addEventListener("input",e=>{if(e.target.id!=="f-nom"&&e.target.id!=="f-pre")return;const f=e.target.closest("form");if(!f||f.dataset.id||f.dataset.anc)return;let x=$("#ri-sug");const w=norm(($("#f-nom").value+" "+$("#f-pre").value).trim()).split(/\s+/).filter(Boolean);const L=w.join("").length<3||!riYear()?[]:riLeft().filter(o=>{const n=norm(fullName(o)+" "+(o.nomArabe||""));return w.every(t=>n.includes(t))}).slice(0,5);
+           if(!L.length){x?.remove();return}if(!x){x=document.createElement("div");x.id="ri-sug";x.style.cssText="grid-column:1/-1;display:grid;gap:6px;background:var(--gold-soft);border-radius:10px;padding:10px";$("#f-pre").closest("label").after(x)}
+           x.innerHTML=`<b style="font-size:.88rem">Ancien élève ? Touchez son nom pour reprendre ses informations</b>`+L.map(o=>`<button type="button" class="btn sm" data-act="riEdit" data-id="${o.id}" style="white-space:normal;text-align:left">${esc(fullName(o))} · était en ${esc(riClsTxt(o))}</button>`).join("")});
+          const _fEleve=FORM.eleve;FORM.eleve=async function(d,form){const anc=form.dataset.anc,had=PE.pending;if(anc&&riDone()(elv(anc)||{})){toast("Cet élève est déjà réinscrit.","bad");throw 0}await _fEleve(d,form);if(anc&&!had)await riPhoto(anc,riId(anc))};
+          /* changement d'année : les tarifs de l'année quittée sont gardés */
+          let riWarn=0;const _fEcole=FORM.ecole;FORM.ecole=async function(d,form){const y=annee();if(!d.annee||d.annee===y||!/^\d{4}-\d{4}$/.test(d.annee))return _fEcole(d,form);
+           if(d.annee>y&&!riOpen(y)&&Date.now()-riWarn>9000){riWarn=Date.now();toast(`L'année ${y} n'est pas finie : les élèves seraient cachés. Touchez encore « Enregistrer » pour confirmer.`,"bad");throw 0}
+           d.tarifs=Object.assign({},cfg().tarifs||{},{[y]:riTarifs()});await _fEcole(d,form);await riRestoreFees(d.annee)};
+          const _scBody=VIEWS.scolarite.body;VIEWS.scolarite.body=function(){const h=_scBody.call(this);if(U.scView!=="eleves"||!S.classes.length||!isAdm())return h;const L=eleves().filter(e=>dette(e)>0);return L.length?`<div class="banner" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Dettes des années passées, à part des totaux : <b>${money(L.reduce((s,e)=>s+dette(e),0))}</b> pour ${L.length} élève(s).</span><a class="btn sm" href="#reinscription">Voir la liste</a></div>`+h:h};
+          document.addEventListener("change",e=>{const t=e.target;if(t.dataset?.ri){U.ri[t.dataset.ri][t.dataset.id]=t.value;const o=elv(t.dataset.id);if(o&&riOkV(o))U.ri.sel[o.id]=true;t.blur();body()}else if(t.dataset?.rick){U.ri.sel[t.dataset.rick]=t.checked;t.blur();body()}});
+          Object.assign(ACT,{reinscrire:()=>{location.hash="reinscription"},
+           riTick:el=>{VIEWS.reinscription.list().forEach(e=>U.ri.sel[e.id]=el.dataset.v==="1");body()},
+           riAll:el=>{const l=VIEWS.reinscription.list().filter(riChk);if(l.length)return riEnroll(l,el)},
+           riOne:el=>{const e=elv(el.dataset.id);if(e)return riEnroll([e],el)},
+           riEdit:el=>riForm(el.dataset.id),
+           riPayOf:(id,mo)=>{payForm(id);const s=$("#p-el");if(s&&s.value!==id){s.insertAdjacentHTML("beforeend",`<option value="${id}">${esc(fullName(elv(id)))}</option>`);s.value=id}const m=$("#p-mo");if(m){m.value=mo;m.dispatchEvent(new Event("change",{bubbles:true}))}},
+           newDt:el=>ACT.riPayOf(el.dataset.id,DT),
+           riOldPay:el=>{const e=elv(el.dataset.id);ACT.riPayOf(e.id,fin(e).reste>0?"Scolarité":DT)},
+           riValid:async el=>{el.disabled=true;let n=0;try{for(const [k] of moyKeys()){if(decDoc(k))continue;const items={};annRes(k).rows.forEach(r=>{if(r.dec)items[r.e.id]={d:r.dec,obs:r.obs||""}});if(!Object.keys(items).length)continue;await put("decisions",decId(k),{annee:annee(),key:k,items});n++}toast(n?`Décisions validées pour ${n} classe(s)`:"Aucune moyenne annuelle : décidez dans « Moyennes et décisions ».",n?"":"bad")}catch(x){}render(true)},
+           riStart:async el=>{const y=annee(),ny=nextYear(y);if(!ME.owner||!riOpen(y))return;if(!el.dataset.ok){el.dataset.ok="1";el.textContent=`Confirmer : passer à ${ny}`;setTimeout(()=>{if(el.isConnected){delete el.dataset.ok;el.textContent=`Commencer l'année ${ny}`}},6000);return}
+            el.disabled=true;try{const tarifs=Object.assign({},cfg().tarifs||{},{[y]:riTarifs()});const c=Object.assign({},S.config||{},{annee:ny,tarifs});await put("config","ecole",c);S.config=c;await riRestoreFees(ny);paintBrand();toast(`Année ${ny} commencée. Réinscrivez les anciens élèves ici.`)}catch(x){el.disabled=false;return}render(true)}});
+          (()=>{const st=document.createElement("style");st.textContent=`.ri-r{display:grid;gap:9px;padding:13px 14px;border-bottom:1px solid var(--line)}.ri-r:last-child{border-bottom:0}.ri-n{display:flex;gap:11px;align-items:center;cursor:pointer}.ri-n input{width:22px;height:22px;min-height:0;flex:none}.ri-n b{display:block}.ri-n small{color:var(--muted);font-size:.86rem}.ri-c{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}.ri-c label{display:grid;gap:3px;font-size:.78rem;font-weight:800;color:var(--muted)}.ri-c select{width:100%}.ri .pill{white-space:normal}`;document.head.appendChild(st)})();
+
+          '''
+          #CORE
+          def r(a,b):
+              global t
+              assert t.count(a)==1,(t.count(a),a[:70]);t=t.replace(a,b)
+          def ins(a,x,c): r(a+c,a+x+c)
+          r('const id=form.dataset.id||uid();const old=elv(id)||{};Object.assign(d,famDerive(d))','const id=form.dataset.id||(form.dataset.anc?riId(form.dataset.anc):uid());const old=elv(id)||(form.dataset.anc?riBase(form.dataset.anc):{});Object.assign(d,famDerive(d))')
+          r('["eleves","Élèves"],','["eleves","Élèves"],["reinscription","Réinscription"],')
+          ins('const payReste=(p,e)=>','e&&e.id&&!p.annule&&p.motif===DT?dtReste(p,e):','!e')
+          r('tabOk=k=>','tabOk=k=>k==="reinscription"?isAdm()&&(!ME.code||codeTabs(ME.code).includes("eleves")):')
+          ins('<td><b>${esc(fullName(e))}</b>','${dtPill(e)}','</td><td>${esc(e.sexe)}</td><td>${frDate(e.dateNaissance)}</td>')
+          ins('<b>${esc(fullName(e))}</b>','${dtPill(e)}','</td><td>${esc(clsName(e.classeId))}${feeTag(e)}')
+          ins('<div><small>Reste</small><b>${money(f.reste)}</b></div></div>','${dtFiche(e)}','\n  ${pays.length?')
+          r('(x.annee||y)===y&&','')
+          r("En fin d'année, inscrivez la nouvelle année (ex. 2027-2028) ci-contre. Les données de l'année précédente restent conservées : il suffit de remettre l'ancienne année pour les revoir.","En fin d'année, ouvrez « Réinscription » : décisions, dettes et nouvelle année en trois étapes. Les données de l'année précédente restent conservées : il suffit de remettre l'ancienne année ci-contre pour les revoir.")
+          r('${S.eleves.some(e=>e.annee!==annee())?`<div class="actions" style="justify-content:flex-start"><button class="btn" data-act="reinscrire">Réinscrire les élèves d\'une autre année…</button></div>`:""}','<div class="actions" style="justify-content:flex-start"><a class="btn" href="#reinscription">Ouvrir la réinscription</a></div>')
+          r('const APPV=57;','const APPV=58;')
+          D='/* ---------- démarrage ---------- */'
+          r(D,MOD+D)
+          #FIN
+          wr('app.js',t)
+          w=rd('sw.js');assert w.count('const V="sabil-8"')==1
+          wr('sw.js',w.replace('const V="sabil-8"','const V="sabil-9"'))
+          wr('bascule.js',"/* Gestion Sabil Salam - la nouvelle année se fait maintenant dans l'onglet « Réinscription » (app.js) */\n")
+          assert sha('app.js')=='7951bf57f09bdaf3169eb41c857268413064be551b155e906bcbbb97fc2c3e51','app.js'
+          assert sha('sw.js')=='852dbb61380baab6620700a17d0e92c06c573faec8be3dc083ddb17524917348','sw.js'
+      - run: |
+          node --check app.js
+          node --check sw.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Reinscription des anciens eleves et dettes de l'annee passee"
+          git push
